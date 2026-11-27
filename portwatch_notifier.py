@@ -8,6 +8,8 @@ Polls https://portwatch-vi.xyz/data/tracker.json and posts a Discord embed when:
   * the overall top score (incl. private builds) goes up
   * the leader's percentage (or the top overall score) goes DOWN
   * a project gets marked as nuked on the site
+  * 100% reached: sends a special card once, then stops alerting for good
+    (delete state.json to start it again)
   * (optional, ALERT_ALL=1) any tracked project's percentage goes up
 
 No third-party packages needed (Python 3.8+).
@@ -256,6 +258,23 @@ def check_once():
         "updated": updated,
     }
     old = load_state()
+
+    if old and old.get("finished"):
+        return  # 100% already announced; nothing more to do
+
+    if top["score"] >= 100:
+        verified = "Verified by PortWatch" if top["verification"] == "portwatch" else "Self-reported"
+        kind = "public code" if top["public"] else "a private build"
+        desc = (f"**{top['name']}** has hit **100%** ({kind}, {verified.lower()}).\n"
+                "On PortWatch's scale that means the whole game can be finished, looking like "
+                "the console, at 30 fps or better, without crashing.\n\n"
+                "That's the finish line, so this notifier is stopping now. "
+                "You can turn the workflow off.")
+        embed = make_embed(f"🎉🏁 100%: {top['name']} has GTA VI running on PC", top, GOLD, desc, updated)
+        if send_discord([embed]):
+            new_state["finished"] = True
+            save_state(new_state)
+        return
 
     if old is None:
         desc = f"Race leader at **{leader['score']}%**"
