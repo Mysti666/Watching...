@@ -369,4 +369,219 @@ def noteworthy_events(data, rows, old, leader, top, updated):
 
 
 def embed_size(e):
-    n = len(e.get("title", "")) + len(e.get("descripti
+    n = len(e.get("title", "")) + len(e.get("description", "")) + len((e.get("footer") or {}).get("text", ""))
+    for f in e.get("fields", []):
+        n += len(f["name"]) + len(f["value"])
+    return n
+
+
+def send_batches(embeds):
+    """Send embeds in batches that stay under Discord's per-message limits."""
+    batch, size = [], 0
+    for e in embeds:
+        sz = embed_size(e)
+        if batch and (len(batch) >= 10 or size + sz > 5500):
+            if not send_discord(batch):
+                return False
+            batch, size = [], 0
+        batch.append(e)
+        size += sz
+    return send_discord(batch) if batch else True
+
+
+# --------------------------------------------------------------------------
+# I/O
+# --------------------------------------------------------------------------
+def fetch_json(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.load(resp)
+
+
+def send_discord(embeds):
+    """Post to every webhook. Returns True if at least one delivery worked."""
+    if not WEBHOOKS:
+        print("[no webhook set]", json.dumps(embeds, indent=2))
+        return True
+    body = json.dumps({"username": "PortWatch VI", "embeds": embeds}).encode()
+    delivered = 0
+    for i, url in enumerate(WEBHOOKS, 1):
+        for attempt in range(3):
+            req = urllib.request.Request(
+                url, data=body, method="POST",
+                headers={"Content-Type": "application/json", "User-Agent": UA},
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=30):
+                    delivered += 1
+                break
+            except urllib.error.HTTPError as exc:
+                if exc.code == 429 and attempt < 2:  # rate limited: wait and retry
+                    try:
+                        wait = float(exc.headers.get("Retry-After", "2"))
+                    except ValueError:
+                        wait = 2.0
+                    time.sleep(min(wait, 30) + 0.5)
+                    continue
+                print(f"Webhook #{i} failed: {exc} {exc.read().decode(errors='ignore')}", file=sys.stderr)
+                break
+            except urllib.error.URLError as exc:
+                print(f"Webhook #{i} failed: {exc}", file=sys.stderr)
+                break
+    # One dead webhook shouldn't make the others get repeat alerts every run
+    return delivered > 0
+
+
+def load_state():
+    try:
+        return json.loads(STATE_FILE.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def save_state(state):
+    STATE_FILE.write_text(json.dumps(state, indent=2))
+
+
+# --------------------------------------------------------------------------
+# Main check
+# --------------------------------------------------------------------------
+def check_once():
+    data = fetch_json(DATA_URL)
+    updated = data.get("updated")
+    rows = rankings(data)
+    if not rows:
+        print("No efforts found in tracker.json")
+        return
+
+    race = [r for r in rows if r["public"]]
+    leader = race[0] if race else rows[0]  # race = public code only, like the site
+    top = rows[0]                          # overall incl. private builds
+    nuked = nuked_efforts(data)
+
+    new_state = {
+        "scores": {r["id"]: r["score"] for r in rows},
+        "leader_id": leader["id"], "leader_score": leader["score"],
+        "top_id": top["id"], "top_score": top["score"],
+        "nuked_ids": sorted(nuked),
+        "snap": snapshot(data, rows),
+        "updated": updated,
+    }
+    old = load_state()
+
+    if old and old.get("finished"):
+        return  # 100% already announced; nothing more to do
+
+    if top["score"] >= 100:
+        verified = "Verified by PortWatch" if top["verification"] == "portwatch" else "Self-reported"
+        kind = "public code" if top["public"] else "a private build"
+        desc = (f"**{top['name']}** has hit **100%** ({kind}, {verified.lower()}).\n"
+                "On PortWatch's scale that means the whole game can be finished, looking like "
+                "the console, at 30 fps or better, without crashing.\n\n"
+                "That's the finish line, so this notifier is stopping now. "
+                "You can turn the workflow off.")
+        embed = make_embed(f"🎉🏁 100%: {top['name']} has GTA VI running on PC", top, GOLD, desc, updated)
+        if send_discord([embed]):
+            new_state["finished"] = True
+            save_state(new_state)
+        return
+
+    if old is None:
+        desc = f"Race leader at **{leader['score']}%**"
+        if top["id"] != leader["id"]:
+            desc += f"\nTop overall (incl. private): **{top['name']}** at **{top['score']}%**"
+        embed = make_embed(f"👀 Now tracking PortWatch VI: {leader['name']} leads",
+                           leader, BLUE, desc, updated)
+        if send_discord([embed]):
+            save_state(new_state)
+        return
+
+    embeds = []
+
+    # Newly nuked projects. Skipped if the saved state predates this feature,
+    # so upgrading doesn't announce projects that were already nuked.
+    if "nuked_ids" in old:
+        for nid, info in nuked.items():
+            if nid not in old["nuked_ids"]:
+                last = old.get("scores", {}).get(nid, info["score"])
+                embeds.append(make_nuked_embed(info, last, nid == old.get("leader_id"), updated, lead=leader))
+
+    n_before = len(embeds)  # alerts so far are nuked-project alerts only
+
+    if leader["id"] != old.get("leader_id"):
+        prev = next((r for r in rows if r["id"] == old.get("leader_id")), None)
+        desc = f"**{leader['score']}%**"
+        if prev:
+            desc += f"\nOvertook **{prev['name']}** ({prev['score']}%)"
+        elif old.get("leader_id") in nuked:
+            desc += f"\nTakes over after **{nuked[old['leader_id']]['name']}** was nuked"
+        embeds.append(make_embed(f"👑 New leader: {leader['name']}", leader, GOLD, desc, updated))
+    elif leader["score"] > old.get("leader_score", 0):
+        desc = f"{old['leader_score']}% → **{leader['score']}%**"
+        embeds.append(make_embed(f"📈 {leader['name']} went up", leader, GREEN, desc, updated))
+    elif leader["score"] < old.get("leader_score", 0):
+        desc = f"{old['leader_score']}% → **{leader['score']}%**"
+        embeds.append(make_embed(f"📉 {leader['name']} dropped", leader, ORANGE, desc, updated))
+
+    if top["id"] != leader["id"]:
+        if top["id"] != old.get("top_id") or top["score"] > old.get("top_score", 0):
+            desc = f"**{top['score']}%**, the highest overall, but the code isn't public"
+            embeds.append(make_embed(f"🔒 Top private build: {top['name']}", top, PURPLE, desc, updated, lead=leader))
+        elif top["score"] < old.get("top_score", 0):
+            desc = f"{old['top_score']}% → **{top['score']}%**"
+            embeds.append(make_embed(f"📉 Top private build dropped: {top['name']}", top, ORANGE, desc, updated, lead=leader))
+
+    # Overall top moved (e.g. a private build fell below the leader) but nothing above said so
+    old_top = old.get("top_score")
+    if len(embeds) == n_before and old_top is not None and abs(top["score"] - old_top) >= 0.05:
+        up = top["score"] > old_top
+        desc = f"{old_top}% → **{top['score']}%**\nNow topping the board: **{top['name']}**"
+        embeds.append(make_embed("📈 Overall progress went up" if up else "📉 Overall progress dropped",
+                                 top, GREEN if up else ORANGE, desc, updated,
+                                 lead=leader if top["id"] != leader["id"] else None))
+
+    # Other noteworthy changes. Skipped when the saved state predates this
+    # feature, so upgrading doesn't announce everything already on the site.
+    fired = set()
+    if NOTEWORTHY and old.get("snap"):
+        ev, fired = noteworthy_events(data, rows, old["snap"], leader, top, updated)
+        embeds.extend(ev)
+
+    if ALERT_ALL:
+        for r in rows:
+            before = old.get("scores", {}).get(r["id"])
+            if (before is not None and r["score"] > before
+                    and r["id"] not in (leader["id"], top["id"]) and r["id"] not in fired):
+                embeds.append(make_embed(f"⬆️ {r['name']} went up", r, GREY,
+                                         f"{before}% → **{r['score']}%**", updated, lead=leader))
+
+    if embeds and not send_batches(embeds):
+        return  # don't save state, so we retry next time
+    save_state(new_state)
+    print(time.strftime("%H:%M:%S"), f"leader={leader['name']} {leader['score']}%",
+          f"| {len(embeds)} alert(s)")
+
+
+def main():
+    if "--test" in sys.argv:
+        demo = {"highlights": ["This is what a 'what works' bullet looks like"],
+                "blockers": ["This is what a 'what's blocking' bullet looks like"],
+                "public": True, "verification": "portwatch"}
+        ok = send_discord([make_embed("✅ PortWatch notifier test", demo, BLUE,
+                                      "If you can see this, the webhook works.")])
+        sys.exit(0 if ok else 1)
+    if not WEBHOOKS:
+        sys.exit("Set DISCORD_WEBHOOK_URL first (see the top of this file).")
+
+    while True:
+        try:
+            check_once()
+        except Exception as exc:  # keep running through network hiccups
+            print(f"check failed: {exc}", file=sys.stderr)
+        if INTERVAL <= 0:
+            break
+        time.sleep(INTERVAL)
+
+
+if __name__ == "__main__":
+    main()
