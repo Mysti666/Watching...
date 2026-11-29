@@ -16,6 +16,8 @@ Polls https://portwatch-vi.xyz/data/tracker.json and posts a Discord embed when:
       hitting 30 fps, big score jumps, newly verified by PortWatch,
       promoted from the watchlist, repo disappearing, DMCA notices,
       executable status changes, new teams
+  * the creator's pinned message under the countdown is new or changed
+    (read from data/pinned.json; PINNED=0 turns this off)
   * (optional, ALERT_ALL=1) any tracked project's percentage goes up
 
 No third-party packages needed (Python 3.8+).
@@ -26,6 +28,7 @@ Setup
    pick a channel, copy the webhook URL.
 2. PowerShell:  $env:DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/..."
 3. python portwatch_notifier.py --test      # sends a test embed
+   python portwatch_notifier.py --demo      # sends a sample of EVERY alert type
 4. python portwatch_notifier.py             # runs forever, polls every 15 min
 
 Env vars
@@ -35,9 +38,11 @@ INTERVAL_SECONDS     default 900. Set to 0 to run once and exit (for cron).
 ALERT_ALL            default 0.  Set to 1 to alert on every project's rise.
 NOTEWORTHY           default 1.  Set to 0 to turn off the "other changes" alerts.
 JUMP_THRESHOLD       default 3.  Score jump (points) that counts as a big jump.
+PINNED               default 1.  Set to 0 to turn off pinned-message alerts.
 STATE_FILE           default state.json
 """
 
+import hashlib
 import json
 import os
 import re
@@ -45,15 +50,18 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 DATA_URL = "https://portwatch-vi.xyz/data/tracker.json"
+PINNED_URL = "https://portwatch-vi.xyz/data/pinned.json"
 SITE_URL = "https://portwatch-vi.xyz/"
 # One or more webhook URLs, separated by commas, spaces or new lines
 WEBHOOKS = [w for w in re.split(r"[,\s]+", os.environ.get("DISCORD_WEBHOOK_URL", "")) if w]
 INTERVAL = int(os.environ.get("INTERVAL_SECONDS", "900"))
 ALERT_ALL = os.environ.get("ALERT_ALL", "0") == "1"
 NOTEWORTHY = os.environ.get("NOTEWORTHY", "1") == "1"
+PINNED = os.environ.get("PINNED", "1") == "1"
 JUMP_THRESHOLD = float(os.environ.get("JUMP_THRESHOLD", "3"))
 STATE_FILE = Path(os.environ.get("STATE_FILE", "state.json"))
 UA = "portwatch-discord-notifier/1.0"
@@ -376,17 +384,129 @@ def embed_size(e):
 
 
 def send_batches(embeds):
-    """Send embeds in batches that stay under Discord's per-message limits."""
-    batch, size = [], 0
-    for e in embeds:
-        sz = embed_size(e)
-        if batch and (len(batch) >= 10 or size + sz > 5500):
-            if not send_discord(batch):
-                return False
-            batch, size = [], 0
-        batch.append(e)
-        size += sz
-    return send_discord(batch) if batch else True
+    """Send every embed as its own message, with a short pause between them.
+
+    Not batched on purpose: Discord merges embeds that share the same link
+    into a single card when they're in the same message, which hides all but
+    the first. (Most of these cards link to the site's homepage.)
+    """
+    for i, e in enumerate(embeds):
+        if i:
+            time.sleep(0.5)  # stay under Discord's webhook rate limit
+        if not send_discord([e]):
+            return False
+    return True
+
+
+# --------------------------------------------------------------------------
+# Pinned message (the creator's note under the homepage countdown)
+# --------------------------------------------------------------------------
+# data/pinned.json's exact layout isn't documented, so this looks for the text,
+# author and time under several likely key names instead of assuming one.
+TEXT_KEYS = ("text", "message", "body", "content", "msg", "note", "title")
+AUTHOR_KEYS = ("author", "by", "user", "from", "name")
+TIME_KEYS = ("at", "updatedAt", "createdAt", "postedAt", "publishedAt", "timestamp", "time", "date")
+OFF_FLAGS = ("enabled", "active", "visible", "show")
+
+
+def pinned_text(obj, depth=0):
+    if depth > 3 or obj is None:
+        return ""
+    if isinstance(obj, str):
+        return obj.strip()
+    if isinstance(obj, dict):
+        if any(obj.get(f) is False for f in OFF_FLAGS):
+            return ""
+        for k in TEXT_KEYS:
+            v = obj.get(k)
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+        for v in obj.values():
+            if isinstance(v, (dict, list)):
+                t = pinned_text(v, depth + 1)
+                if t:
+                    return t
+        return ""
+    if isinstance(obj, list):
+        for v in reversed(obj):  # newest last
+            t = pinned_text(v, depth + 1)
+            if t:
+                return t
+    return ""
+
+
+def _find(obj, keys, depth=0):
+    if depth > 2 or not isinstance(obj, dict):
+        return None
+    for k in keys:
+        if obj.get(k) not in (None, ""):
+            return obj[k]
+    for v in obj.values():
+        if isinstance(v, dict):
+            found = _find(v, keys, depth + 1)
+            if found is not None:
+                return found
+    return None
+
+
+def _iso(v):
+    """Turn a timestamp (ISO string or epoch) into ISO 8601, or None if unusable."""
+    try:
+        if isinstance(v, (int, float)):
+            v = v / 1000 if v > 1e12 else v
+            return datetime.fromtimestamp(v, tz=timezone.utc).isoformat()
+        if isinstance(v, str) and re.match(r"^\d{4}-\d\d-\d\d", v):
+            dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.isoformat()
+    except (ValueError, OverflowError, OSError):
+        pass
+    return None
+
+
+def get_pinned():
+    """Returns (ok, info). info is None when there's no pinned message right now."""
+    try:
+        raw = fetch_json(PINNED_URL)
+    except Exception as exc:  # a missing/broken file must never break the main check
+        print(f"pinned.json unavailable: {exc}", file=sys.stderr)
+        return False, None
+    text = pinned_text(raw)
+    if not text:
+        return True, None
+    author = _find(raw, AUTHOR_KEYS)
+    return True, {
+        "text": text,
+        "author": author.strip() if isinstance(author, str) and author.strip() else "4lwayz",
+        "ts": _iso(_find(raw, TIME_KEYS)),
+        "hash": hashlib.sha256(" ".join(text.split()).encode()).hexdigest()[:16],
+    }
+
+
+def finish_embed(top, updated=None):
+    verified = "Verified by PortWatch" if top["verification"] == "portwatch" else "Self-reported"
+    kind = "public code" if top["public"] else "a private build"
+    desc = (f"**{top['name']}** has hit **100%** ({kind}, {verified.lower()}).\n"
+            "On PortWatch's scale that means the whole game can be finished, looking like "
+            "the console, at 30 fps or better, without crashing.\n\n"
+            "That's the finish line, so this notifier is stopping now. "
+            "You can turn the workflow off.")
+    return make_embed(f"🎉🏁 100%: {top['name']} has GTA VI running on PC", top, GOLD, desc, updated)
+
+
+def pinned_embed(pin):
+    embed = {
+        "title": _clip(f"📌 Pinned message from {pin['author']}", 256),
+        "url": SITE_URL,
+        "description": pin["text"][:1800],
+        "color": GOLD,
+        "fields": [],
+        "footer": {"text": "Pinned under the executable countdown • PortWatch"},
+    }
+    if pin["ts"]:
+        embed["timestamp"] = pin["ts"]
+    return embed
 
 
 # --------------------------------------------------------------------------
@@ -444,6 +564,95 @@ def save_state(state):
 
 
 # --------------------------------------------------------------------------
+# Demo: one sample of every alert type, from the site's live data
+# --------------------------------------------------------------------------
+def demo():
+    data = fetch_json(DATA_URL)
+    updated = data.get("updated")
+    rows = rankings(data)
+    race = [r for r in rows if r["public"]]
+    leader = race[0] if race else rows[0]
+    runner = race[1] if len(race) > 1 else rows[min(1, len(rows) - 1)]
+    private = next((r for r in rows if not r["public"]), rows[-1])
+    used = {leader["id"], runner["id"], private["id"]}
+    other = next((r for r in rows if r["id"] not in used and r["tier"] == "tracked"), runner)
+    watch = next((r for r in rows if r["tier"] == "watchlist"), other)
+    nuked = nuked_efforts(data)
+    nuked_info = next(iter(nuked.values()), {"name": "Example project", "score": 50.0, "public": True,
+                                             "at": "2026-11-27", "note": "Repository removed by GitHub."})
+    lead = leader
+    step = STEP_NAMES[max(min(other["step"], 5), 1) - 1]
+    up = lambda v, d: round(v - d, 1)
+
+    news = (data.get("news") or [None])[0]
+    pin_ok, pin = get_pinned()
+    pin = pin or {"text": "Working on the website rn, stay tuned", "author": "4lwayz", "ts": None}
+
+    emb = [{
+        "title": "🧪 Demo: every alert the notifier can send",
+        "description": ("Sample cards built from the site's current data. Any \"before\" numbers are "
+                        "invented for the demo, and nothing below is a real change. Real alerts look "
+                        "exactly like these, minus the DEMO tag."),
+        "color": GREY, "fields": [], "footer": {"text": "PortWatch notifier"},
+    }]
+    desc = f"Race leader at **{leader['score']}%**"
+    if private["id"] != leader["id"]:
+        desc += f"\nTop overall (incl. private): **{private['name']}** at **{private['score']}%**"
+    emb.append(make_embed(f"👀 Now tracking PortWatch VI: {leader['name']} leads", leader, BLUE, desc, updated))
+    emb.append(make_embed(f"👑 New leader: {leader['name']}", leader, GOLD,
+                          f"**{leader['score']}%**\nOvertook **{runner['name']}** ({runner['score']}%)", updated))
+    emb.append(make_embed(f"📈 {leader['name']} went up", leader, GREEN,
+                          f"{up(leader['score'], 1.4)}% → **{leader['score']}%**", updated))
+    emb.append(make_embed(f"📉 {leader['name']} dropped", leader, ORANGE,
+                          f"{round(leader['score'] + 1.4, 1)}% → **{leader['score']}%**", updated))
+    emb.append(make_embed(f"🔒 Top private build: {private['name']}", private, PURPLE,
+                          f"**{private['score']}%**, the highest overall, but the code isn't public", updated, lead=lead))
+    emb.append(make_embed(f"📉 Top private build dropped: {private['name']}", private, ORANGE,
+                          f"{round(private['score'] + 2.0, 1)}% → **{private['score']}%**", updated, lead=lead))
+    emb.append(make_embed("📉 Overall progress dropped", leader, ORANGE,
+                          f"{round(leader['score'] + 2.7, 1)}% → **{leader['score']}%**\n"
+                          f"Now topping the board: **{leader['name']}**", updated))
+    emb.append(make_nuked_embed(nuked_info, nuked_info["score"], False, updated, lead=lead))
+    if news:
+        emb.append(news_embed(news))
+        n2 = dict(news)
+        n2["body"] = list(news.get("body") or ["Sample update paragraph."])
+        emb.append(news_update_embed(n2, max(len(n2["body"]) - 1, 0)))
+    emb.append(exe_embed(data.get("exe") or {"status": "released", "note": "Sample note."}))
+    team = (data.get("teamBars") or [{"name": "Example team", "summary": "Sample summary."}])[0]
+    emb.append(team_embed(team))
+    emb.append(make_embed(f"🆕 New on the board: {watch['name']}", watch, BLUE,
+                          f"**{watch['score']}%** · on the watchlist\n{_clip(watch['summary'], 400)}", updated, lead=lead))
+    emb.append(make_embed(f"🔼 {other['name']} promoted from the watchlist to the race", other, GREEN,
+                          f"**{other['score']}%**", updated, lead=lead))
+    emb.append(make_embed(f"🚀 {other['name']} reached: {step}", other, GREEN,
+                          f"{up(other['score'], 6.0)}% → **{other['score']}%**", updated, lead=lead))
+    emb.append(make_embed(f"🎯 {other['name']} hit 30 fps", other, GREEN,
+                          f"30 fps, the performance target on the 100% scale.\n**{other['score']}%**", updated, lead=lead))
+    emb.append(make_embed(f"✅ {other['name']} is now verified by PortWatch", other, GREEN,
+                          f"**{other['score']}%**", updated, lead=lead))
+    emb.append(make_embed(f"⚠️ {other['name']}'s repository has disappeared", other, ORANGE,
+                          "GitHub now answers 404. It isn't marked as nuked yet, so this may be a "
+                          "takedown in progress or a temporary glitch.", updated, lead=lead))
+    emb.append(make_embed(f"⚖️ DMCA notice against {other['name']}", other, RED,
+                          "A takedown notice for this project is now listed on the site.", updated, lead=lead))
+    emb.append(make_embed(f"⚡ {other['name']} jumped", other, GREEN,
+                          f"{up(other['score'], 4.2)}% → **{other['score']}%**", updated, lead=lead))
+    emb.append(make_embed(f"⬆️ {other['name']} went up", other, GREY,
+                          f"{up(other['score'], 0.8)}% → **{other['score']}%**", updated, lead=lead))
+    emb.append(pinned_embed(pin))
+    emb.append(finish_embed(leader, updated))
+
+    for e in emb[1:]:  # tag every sample so it can't be mistaken for a real alert
+        foot = (e.get("footer") or {}).get("text", "")
+        e["footer"] = {"text": f"{foot} • DEMO" if foot else "DEMO"}
+
+    ok = send_batches(emb)
+    print(f"Demo: sent {len(emb)} cards" if ok else "Demo failed (see errors above)")
+    return ok
+
+
+# --------------------------------------------------------------------------
 # Main check
 # --------------------------------------------------------------------------
 def check_once():
@@ -473,30 +682,35 @@ def check_once():
         return  # 100% already announced; nothing more to do
 
     if top["score"] >= 100:
-        verified = "Verified by PortWatch" if top["verification"] == "portwatch" else "Self-reported"
-        kind = "public code" if top["public"] else "a private build"
-        desc = (f"**{top['name']}** has hit **100%** ({kind}, {verified.lower()}).\n"
-                "On PortWatch's scale that means the whole game can be finished, looking like "
-                "the console, at 30 fps or better, without crashing.\n\n"
-                "That's the finish line, so this notifier is stopping now. "
-                "You can turn the workflow off.")
-        embed = make_embed(f"🎉🏁 100%: {top['name']} has GTA VI running on PC", top, GOLD, desc, updated)
+        embed = finish_embed(top, updated)
         if send_discord([embed]):
             new_state["finished"] = True
             save_state(new_state)
         return
 
+    pin_ok, pin = get_pinned() if PINNED else (False, None)
+    if pin_ok:
+        new_state["pinned_hash"] = pin["hash"] if pin else ""
+    elif old and "pinned_hash" in old:
+        new_state["pinned_hash"] = old["pinned_hash"]  # fetch failed: remember what we had
+
     if old is None:
         desc = f"Race leader at **{leader['score']}%**"
         if top["id"] != leader["id"]:
             desc += f"\nTop overall (incl. private): **{top['name']}** at **{top['score']}%**"
-        embed = make_embed(f"👀 Now tracking PortWatch VI: {leader['name']} leads",
-                           leader, BLUE, desc, updated)
-        if send_discord([embed]):
+        first = [make_embed(f"👀 Now tracking PortWatch VI: {leader['name']} leads",
+                            leader, BLUE, desc, updated)]
+        if pin:
+            first.append(pinned_embed(pin))
+        if send_batches(first):
             save_state(new_state)
         return
 
     embeds = []
+
+    # Creator's pinned message: new or changed (also shown once after upgrading)
+    if pin and pin["hash"] != old.get("pinned_hash"):
+        embeds.append(pinned_embed(pin))
 
     # Newly nuked projects. Skipped if the saved state predates this feature,
     # so upgrading doesn't announce projects that were already nuked.
@@ -562,16 +776,26 @@ def check_once():
           f"| {len(embeds)} alert(s)")
 
 
+WEBHOOK_RE = re.compile(r"^https://(?:[a-z]+\.)?discord(?:app)?\.com/api/webhooks/\d+/\S+$", re.I)
+
+
 def main():
+    for i, w in enumerate(WEBHOOKS, 1):
+        if not WEBHOOK_RE.match(w):
+            sys.exit(f"Webhook #{i} doesn't look like a Discord webhook URL. It should start with "
+                     "https://discord.com/api/webhooks/ . If you copied a command with placeholder "
+                     "text like PASTE_YOUR_WEBHOOK_URL_HERE, replace that text with your real URL.")
     if "--test" in sys.argv:
-        demo = {"highlights": ["This is what a 'what works' bullet looks like"],
+        sample = {"highlights": ["This is what a 'what works' bullet looks like"],
                 "blockers": ["This is what a 'what's blocking' bullet looks like"],
                 "public": True, "verification": "portwatch"}
-        ok = send_discord([make_embed("✅ PortWatch notifier test", demo, BLUE,
+        ok = send_discord([make_embed("✅ PortWatch notifier test", sample, BLUE,
                                       "If you can see this, the webhook works.")])
         sys.exit(0 if ok else 1)
     if not WEBHOOKS:
         sys.exit("Set DISCORD_WEBHOOK_URL first (see the top of this file).")
+    if "--demo" in sys.argv:
+        sys.exit(0 if demo() else 1)
 
     while True:
         try:
