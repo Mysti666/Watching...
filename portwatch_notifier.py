@@ -474,6 +474,8 @@ def get_pinned():
         return False, None
     text = pinned_text(raw)
     if not text:
+        shape = sorted(raw) if isinstance(raw, dict) else type(raw).__name__
+        print(f"pinned.json: no message text found (top-level: {shape})")
         return True, None
     author = _find(raw, AUTHOR_KEYS)
     return True, {
@@ -772,8 +774,10 @@ def check_once():
     if embeds and not send_batches(embeds):
         return  # don't save state, so we retry next time
     save_state(new_state)
+    pin_note = ("off" if not PINNED else "fetch failed" if not pin_ok else "none" if not pin
+                else "NEW" if pin["hash"] != old.get("pinned_hash") else "unchanged")
     print(time.strftime("%H:%M:%S"), f"leader={leader['name']} {leader['score']}%",
-          f"| {len(embeds)} alert(s)")
+          f"| pinned: {pin_note} | {len(embeds)} alert(s)")
 
 
 WEBHOOK_RE = re.compile(r"^https://(?:[a-z]+\.)?discord(?:app)?\.com/api/webhooks/\d+/\S+$", re.I)
