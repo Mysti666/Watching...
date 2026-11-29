@@ -54,6 +54,7 @@
   ],
   "snap": {
     "news": {
+      "2026-11-29-portwatch-lab": 4,
       "2026-11-27-belobug-dmca": 4,
       "2026-11-26-multiplayer-running": 4,
       "2026-11-25-belobug-way-ahead": 6,
@@ -489,5 +490,5 @@
     }
   },
   "updated": "2026-11-29T21:59:39.484Z",
-  "pinned_hash": "088a0dffadbbbf14"
+  "pinned_hash": "f28ba2061eaf9e67"
 }
