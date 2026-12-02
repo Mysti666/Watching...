@@ -1,16 +1,12 @@
 {
   "scores": {
-    "victory-nvidia": 90.0,
     "cgbj": 89.6,
     "notnozy": 87.1,
     "darkworldhm": 84.8,
     "doomsday": 82.1,
-    "dexnom": 77.4,
     "suri": 73.8,
     "kelvaroq": 68.8,
-    "victory-gta6": 59.8,
     "vitoriabr": 59.6,
-    "marvis": 50.3,
     "xcl": 35.0,
     "keylime": 30.0,
     "five-star-recomp": 30.0,
@@ -27,7 +23,6 @@
     "openscarlett": 4.4,
     "scarlett-layer": 3.5,
     "xvalkyrie": 3.0,
-    "anyxboxx": 2.8,
     "gtavi-recomp": 2.0,
     "xlaunchvi": 1.4,
     "dedsec": 1.1,
@@ -40,20 +35,26 @@
     "seriesx-emulator": 0.4,
     "scarlett-windows-compat": 0.1
   },
-  "leader_id": "victory-nvidia",
-  "leader_score": 90.0,
-  "top_id": "victory-nvidia",
-  "top_score": 90.0,
+  "leader_id": "kelvaroq",
+  "leader_score": 68.8,
+  "top_id": "cgbj",
+  "top_score": 89.6,
   "nuked_ids": [
     "americas-recomp",
+    "anyxboxx",
     "avatarmanz",
     "belobug",
+    "dexnom",
     "leonida",
+    "marvis",
     "omonkey",
+    "victory-gta6",
+    "victory-nvidia",
     "zettrox"
   ],
   "snap": {
     "news": {
+      "2026-12-01-take-two-dmca-victory": 7,
       "2026-11-29-portwatch-lab": 4,
       "2026-11-27-belobug-dmca": 4,
       "2026-11-26-multiplayer-running": 4,
@@ -134,15 +135,6 @@
       "zettrox"
     ],
     "efforts": {
-      "victory-nvidia": {
-        "tier": "tracked",
-        "step": 5,
-        "fps": 20.0,
-        "verification": "portwatch",
-        "missing": false,
-        "dmca": false,
-        "score": 90.0
-      },
       "cgbj": {
         "tier": "tracked",
         "step": 5,
@@ -179,15 +171,6 @@
         "dmca": false,
         "score": 82.1
       },
-      "dexnom": {
-        "tier": "tracked",
-        "step": 5,
-        "fps": 3.0,
-        "verification": "portwatch",
-        "missing": false,
-        "dmca": false,
-        "score": 77.4
-      },
       "suri": {
         "tier": "tracked",
         "step": 5,
@@ -206,15 +189,6 @@
         "dmca": false,
         "score": 68.8
       },
-      "victory-gta6": {
-        "tier": "tracked",
-        "step": 5,
-        "fps": 3.0,
-        "verification": "self-reported",
-        "missing": false,
-        "dmca": false,
-        "score": 59.8
-      },
       "vitoriabr": {
         "tier": "tracked",
         "step": 5,
@@ -223,15 +197,6 @@
         "missing": true,
         "dmca": false,
         "score": 59.6
-      },
-      "marvis": {
-        "tier": "tracked",
-        "step": 5,
-        "fps": 1.0,
-        "verification": "self-reported",
-        "missing": false,
-        "dmca": false,
-        "score": 50.3
       },
       "xcl": {
         "tier": "tracked",
@@ -377,15 +342,6 @@
         "dmca": false,
         "score": 3.0
       },
-      "anyxboxx": {
-        "tier": "watchlist",
-        "step": 0,
-        "fps": 0.0,
-        "verification": "self-reported",
-        "missing": false,
-        "dmca": false,
-        "score": 2.8
-      },
       "gtavi-recomp": {
         "tier": "watchlist",
         "step": 0,
@@ -454,7 +410,7 @@
         "step": 0,
         "fps": 0.0,
         "verification": "self-reported",
-        "missing": false,
+        "missing": true,
         "dmca": false,
         "score": 0.9
       },
@@ -487,6 +443,6 @@
       }
     }
   },
-  "updated": "2026-12-01T11:26:45.051Z",
-  "pinned_hash": "f76ab66e621855b4"
+  "updated": "2026-12-02T08:42:56.233Z",
+  "pinned_hash": "b87fa3cdb2f8c7e8"
 }
