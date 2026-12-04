@@ -185,8 +185,8 @@
         "step": 5,
         "fps": 10.0,
         "verification": "",
-        "missing": false,
-        "dmca": false,
+        "missing": true,
+        "dmca": true,
         "score": 68.8
       },
       "vitoriabr": {
@@ -203,8 +203,8 @@
         "step": 3,
         "fps": 0.0,
         "verification": "self-reported",
-        "missing": false,
-        "dmca": false,
+        "missing": true,
+        "dmca": true,
         "score": 35.0
       },
       "keylime": {
@@ -230,8 +230,8 @@
         "step": 2,
         "fps": 0.0,
         "verification": "self-reported",
-        "missing": false,
-        "dmca": false,
+        "missing": true,
+        "dmca": true,
         "score": 25.0
       },
       "port-of-the-americas": {
@@ -248,8 +248,8 @@
         "step": 2,
         "fps": 0.0,
         "verification": "self-reported",
-        "missing": false,
-        "dmca": false,
+        "missing": true,
+        "dmca": true,
         "score": 20.0
       },
       "percyscarlett": {
@@ -320,8 +320,8 @@
         "step": 0,
         "fps": 0.0,
         "verification": "self-reported",
-        "missing": false,
-        "dmca": false,
+        "missing": true,
+        "dmca": true,
         "score": 4.4
       },
       "scarlett-layer": {
@@ -443,6 +443,6 @@
       }
     }
   },
-  "updated": "2026-12-03T11:34:47.067Z",
+  "updated": "2026-12-04T07:41:19.391Z",
   "pinned_hash": "b87fa3cdb2f8c7e8"
 }
