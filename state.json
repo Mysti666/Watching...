@@ -54,6 +54,7 @@
   ],
   "snap": {
     "news": {
+      "2026-12-06-fps-estimator-stats-redesign": 4,
       "2026-12-01-take-two-dmca-victory": 7,
       "2026-11-29-portwatch-lab": 4,
       "2026-11-27-belobug-dmca": 4,
@@ -443,6 +444,6 @@
       }
     }
   },
-  "updated": "2026-12-06T19:08:09.022Z",
-  "pinned_hash": "d776aaf35931c597"
+  "updated": "2026-12-07T01:32:07.179Z",
+  "pinned_hash": "89028538048d76b7"
 }
