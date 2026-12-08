@@ -54,6 +54,7 @@
   ],
   "snap": {
     "news": {
+      "2026-12-08-mods-catalogue": 5,
       "2026-12-06-fps-estimator-stats-redesign": 4,
       "2026-12-01-take-two-dmca-victory": 7,
       "2026-11-29-portwatch-lab": 4,
@@ -444,6 +445,6 @@
       }
     }
   },
-  "updated": "2026-12-08T10:22:48.315Z",
-  "pinned_hash": "20a1259c43ed73bf"
+  "updated": "2026-12-08T22:09:44.061Z",
+  "pinned_hash": "e8e2c5a954cf2e79"
 }
