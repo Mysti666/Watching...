@@ -8,13 +8,17 @@
     "port-gellhorn": 73.8,
     "kelvaroq": 68.8,
     "nvictory": 60.3,
+    "revive": 60.0,
     "vitoriabr": 59.6,
+    "ravana": 59.5,
     "sixth-star": 56.2,
     "tequesta": 56.2,
+    "victoryx": 56.2,
     "lnx-victory": 40.0,
     "xcl": 35.0,
     "keylime": 30.0,
     "five-star-recomp": 30.0,
+    "gta-vi-astral": 30.0,
     "xbox2windows": 25.0,
     "port-of-the-americas": 25.0,
     "tuxbox": 20.0,
@@ -23,14 +27,17 @@
     "gta6-boottest": 10.0,
     "palmetto": 10.0,
     "el1xr": 7.2,
+    "el1xr-2": 7.2,
     "nonbigr": 7.1,
     "extreme": 7.0,
     "apexvi": 6.9,
     "xbox-emulator": 6.8,
     "mandy-port": 6.6,
     "project-vi": 6.6,
+    "butucas-build": 6.6,
     "vispot": 6.5,
     "victibard": 6.2,
+    "s3-victoryf": 6.2,
     "scarlettx": 5.6,
     "scarlettedge": 5.5,
     "minivi": 5.2,
@@ -38,9 +45,13 @@
     "openscarlett": 4.4,
     "scarlett-layer": 3.5,
     "dingus-schmingus": 3.5,
+    "vividia": 3.5,
+    "boxpcxs": 3.2,
     "xvalkyrie": 3.0,
+    "strata": 3.0,
     "betterxen": 2.9,
     "gtavi-recomp": 2.0,
+    "blackwall-core": 1.6,
     "openera": 1.5,
     "xlaunchvi": 1.4,
     "ink": 1.2,
@@ -120,6 +131,9 @@
       "avatarmanz",
       "belobug",
       "betterxen",
+      "blackwall-core",
+      "boxpcxs",
+      "butucas-build",
       "cgbj",
       "darkworldhm",
       "dedsec",
@@ -127,10 +141,12 @@
       "dingus-schmingus",
       "doomsday",
       "el1xr",
+      "el1xr-2",
       "extreme",
       "five-star-recomp",
       "g6recomp",
       "grandtheftxbox",
+      "gta-vi-astral",
       "gta6-boottest",
       "gta6-compat-layer",
       "gtavi-recomp",
@@ -155,6 +171,9 @@
       "port-gellhorn",
       "port-of-the-americas",
       "project-vi",
+      "ravana",
+      "revive",
+      "s3-victoryf",
       "scarab",
       "scarlett-layer",
       "scarlett-windows-compat",
@@ -162,14 +181,17 @@
       "scarlettx",
       "seriesx-emulator",
       "sixth-star",
+      "strata",
       "suri",
       "tequesta",
       "tuxbox",
       "victibard",
       "victory-gta6",
       "victory-nvidia",
+      "victoryx",
       "vispot",
       "vitoriabr",
+      "vividia",
       "xbgtasix",
       "xbox-emulator",
       "xbox2windows",
@@ -252,6 +274,15 @@
         "dmca": false,
         "score": 60.3
       },
+      "revive": {
+        "tier": "tracked",
+        "step": 5,
+        "fps": 38.4,
+        "verification": "self-reported",
+        "missing": false,
+        "dmca": false,
+        "score": 60.0
+      },
       "vitoriabr": {
         "tier": "tracked",
         "step": 5,
@@ -260,6 +291,15 @@
         "missing": true,
         "dmca": false,
         "score": 59.6
+      },
+      "ravana": {
+        "tier": "tracked",
+        "step": 5,
+        "fps": 25.0,
+        "verification": "self-reported",
+        "missing": false,
+        "dmca": false,
+        "score": 59.5
       },
       "sixth-star": {
         "tier": "tracked",
@@ -274,6 +314,15 @@
         "tier": "tracked",
         "step": 5,
         "fps": 0.0,
+        "verification": "self-reported",
+        "missing": false,
+        "dmca": false,
+        "score": 56.2
+      },
+      "victoryx": {
+        "tier": "tracked",
+        "step": 5,
+        "fps": 38.4,
         "verification": "self-reported",
         "missing": false,
         "dmca": false,
@@ -312,6 +361,15 @@
         "fps": 0.0,
         "verification": "self-reported",
         "missing": true,
+        "dmca": false,
+        "score": 30.0
+      },
+      "gta-vi-astral": {
+        "tier": "tracked",
+        "step": 3,
+        "fps": 0.0,
+        "verification": "self-reported",
+        "missing": false,
         "dmca": false,
         "score": 30.0
       },
@@ -387,6 +445,15 @@
         "dmca": false,
         "score": 7.2
       },
+      "el1xr-2": {
+        "tier": "tracked",
+        "step": 0,
+        "fps": 0.0,
+        "verification": "self-reported",
+        "missing": false,
+        "dmca": false,
+        "score": 7.2
+      },
       "nonbigr": {
         "tier": "tracked",
         "step": 0,
@@ -441,6 +508,15 @@
         "dmca": false,
         "score": 6.6
       },
+      "butucas-build": {
+        "tier": "tracked",
+        "step": 0,
+        "fps": 0.0,
+        "verification": "self-reported",
+        "missing": false,
+        "dmca": false,
+        "score": 6.6
+      },
       "vispot": {
         "tier": "tracked",
         "step": 0,
@@ -451,6 +527,15 @@
         "score": 6.5
       },
       "victibard": {
+        "tier": "tracked",
+        "step": 0,
+        "fps": 0.0,
+        "verification": "self-reported",
+        "missing": false,
+        "dmca": false,
+        "score": 6.2
+      },
+      "s3-victoryf": {
         "tier": "tracked",
         "step": 0,
         "fps": 0.0,
@@ -522,7 +607,34 @@
         "dmca": false,
         "score": 3.5
       },
+      "vividia": {
+        "tier": "tracked",
+        "step": 0,
+        "fps": 0.0,
+        "verification": "self-reported",
+        "missing": false,
+        "dmca": false,
+        "score": 3.5
+      },
+      "boxpcxs": {
+        "tier": "tracked",
+        "step": 0,
+        "fps": 0.0,
+        "verification": "self-reported",
+        "missing": false,
+        "dmca": false,
+        "score": 3.2
+      },
       "xvalkyrie": {
+        "tier": "watchlist",
+        "step": 0,
+        "fps": 0.0,
+        "verification": "self-reported",
+        "missing": false,
+        "dmca": false,
+        "score": 3.0
+      },
+      "strata": {
         "tier": "watchlist",
         "step": 0,
         "fps": 0.0,
@@ -548,6 +660,15 @@
         "missing": false,
         "dmca": false,
         "score": 2.0
+      },
+      "blackwall-core": {
+        "tier": "watchlist",
+        "step": 0,
+        "fps": 0.0,
+        "verification": "self-reported",
+        "missing": false,
+        "dmca": false,
+        "score": 1.6
       },
       "openera": {
         "tier": "watchlist",
@@ -677,6 +798,6 @@
       }
     }
   },
-  "updated": "2026-12-11T21:17:12.380Z",
+  "updated": "2026-12-12T09:17:11.906Z",
   "pinned_hash": "a0941c632826b8e2"
 }
