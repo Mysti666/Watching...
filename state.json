@@ -567,7 +567,7 @@
         "step": 0,
         "fps": 0.0,
         "verification": "self-reported",
-        "missing": false,
+        "missing": true,
         "dmca": false,
         "score": 5.2
       },
@@ -798,6 +798,6 @@
       }
     }
   },
-  "updated": "2026-12-15T03:17:29.675Z",
+  "updated": "2026-12-15T21:17:19.294Z",
   "pinned_hash": "a0941c632826b8e2"
 }
