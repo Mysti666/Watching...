@@ -792,12 +792,12 @@
         "step": 0,
         "fps": 0.0,
         "verification": "self-reported",
-        "missing": false,
+        "missing": true,
         "dmca": false,
         "score": 0.1
       }
     }
   },
-  "updated": "2026-12-27T06:17:29.553Z",
+  "updated": "2026-12-27T12:17:03.751Z",
   "pinned_hash": "3fd7131a010fff8f"
 }
