@@ -86,6 +86,7 @@
   ],
   "snap": {
     "news": {
+      "2026-12-28-multiplayer-server-browser": 4,
       "2026-12-11-take-two-takes-its-gta-vi-port-crackdown": 4,
       "2026-12-08-mods-catalogue": 5,
       "2026-12-06-fps-estimator-stats-redesign": 4,
@@ -798,6 +799,6 @@
       }
     }
   },
-  "updated": "2026-12-28T09:17:04.254Z",
-  "pinned_hash": "3fd7131a010fff8f"
+  "updated": "2026-12-28T18:17:04.024Z",
+  "pinned_hash": "d44f73a733b38760"
 }
